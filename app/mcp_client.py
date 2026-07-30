@@ -9,6 +9,8 @@ asyncio.run_coroutine_threadsafe, so the subprocess + session are created once
 and kept alive for the app's lifetime instead of being re-spawned every rerun.
 """
 import asyncio
+import os
+import re
 import sys
 import threading
 from contextlib import AsyncExitStack
@@ -18,6 +20,20 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+
+_LIST_LINE_RE = re.compile(r"^- (.+) \(doc_id=(\w+), (\d+) chunks\)$")
+
+
+def parse_document_list(raw: str) -> list[dict]:
+    """Parse the text returned by the list_documents MCP tool into structured records.
+    Shared by both the Streamlit sidebar and the FastAPI backend so they stay in sync."""
+    docs = []
+    for line in raw.splitlines():
+        match = _LIST_LINE_RE.match(line.strip())
+        if match:
+            source, doc_id, count = match.groups()
+            docs.append({"source": source, "doc_id": doc_id, "chunk_count": int(count)})
+    return docs
 
 
 class MCPClient:
@@ -39,6 +55,13 @@ class MCPClient:
             command=sys.executable,
             args=["-m", "mcp_server.server"],
             cwd=str(REPO_ROOT),
+            # The MCP SDK's default env is a hardcoded safe-list (PATH, HOME, etc.),
+            # NOT the parent's full environment — so without this, the subprocess
+            # never sees NVIDIA_API_KEY, EMBEDDING_BACKEND, CHROMA_DIR, etc. Locally
+            # this was masked by the subprocess falling back to reading .env from
+            # disk directly; on a deploy target with no .env file (env vars set at
+            # the platform level instead), ingestion would silently fail.
+            env=os.environ.copy(),
         )
         read, write = await self._stack.enter_async_context(stdio_client(params))
         self._session = await self._stack.enter_async_context(ClientSession(read, write))

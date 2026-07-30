@@ -34,7 +34,7 @@ Rules:
 """
 
 
-def _format_tools(tools: list[dict]) -> str:
+def format_tools(tools: list[dict]) -> str:
     lines = []
     for t in tools:
         props = t["input_schema"].get("properties", {})
@@ -82,7 +82,7 @@ class DocumentAgent:
 
     def run(self, user_message: str, history: list[dict] | None = None) -> tuple[str, list[AgentStep]]:
         messages = [
-            {"role": "system", "content": SYSTEM_PROMPT_TEMPLATE.format(tool_list=_format_tools(self._tools))}
+            {"role": "system", "content": SYSTEM_PROMPT_TEMPLATE.format(tool_list=format_tools(self._tools))}
         ]
         messages += history or []
         messages.append({"role": "user", "content": user_message})

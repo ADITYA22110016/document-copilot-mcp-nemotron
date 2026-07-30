@@ -20,11 +20,20 @@ class Settings(BaseSettings):
     chroma_dir: str = "data/chroma"
     uploads_dir: str = "data/uploads"
     embedding_model: str = "all-MiniLM-L6-v2"
+    embedding_backend: str = "local"  # "local" | "nvidia"
+    nvidia_embedding_model: str = "nvidia/nv-embedqa-e5-v5"
 
     chunk_size: int = 800
     chunk_overlap: int = 120
 
     max_agent_steps: int = 4
+
+    # Comma-separated list of origins allowed to call the FastAPI backend
+    cors_origins: str = "http://localhost:5173"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
     @property
     def chroma_path(self) -> Path:

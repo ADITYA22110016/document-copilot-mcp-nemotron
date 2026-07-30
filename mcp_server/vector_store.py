@@ -43,7 +43,7 @@ def search(query: str, top_k: int = 5) -> list[SearchResult]:
     if collection.count() == 0:
         return []
     top_k = min(top_k, collection.count())
-    query_embedding = embed_texts([query])[0]
+    query_embedding = embed_texts([query], input_type="query")[0]
     results = collection.query(query_embeddings=[query_embedding], n_results=top_k)
 
     out: list[SearchResult] = []

@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: document-copilot-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: NVIDIA_API_KEY
+        sync: false
+      - key: NEMOTRON_MODEL
+        value: nvidia/nemotron-3-nano-30b-a3b
+      - key: NVIDIA_BASE_URL
+        value: https://integrate.api.nvidia.com/v1
+      - key: EMBEDDING_BACKEND
+        value: nvidia
+      - key: NVIDIA_EMBEDDING_MODEL
+        value: nvidia/nv-embedqa-e5-v5
+      - key: CHROMA_DIR
+        value: data/chroma
+      - key: UPLOADS_DIR
+        value: data/uploads
+      - key: MAX_AGENT_STEPS
+        value: "4"
+      - key: CORS_ORIGINS
+        value: http://localhost:5173
+        # Update after deploying the frontend, e.g.:
+        # value: https://your-app.vercel.app,http://localhost:5173

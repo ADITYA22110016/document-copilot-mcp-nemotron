@@ -1,4 +1,4 @@
-.PHONY: install run server test lint docker-build docker-run
+.PHONY: install run server test lint docker-build docker-run api frontend-install frontend-dev
 
 install:
 	python3 -m venv .venv
@@ -6,6 +6,15 @@ install:
 
 run:
 	streamlit run streamlit_app.py
+
+api:
+	uvicorn backend.main:app --reload
+
+frontend-install:
+	cd frontend && npm install
+
+frontend-dev:
+	cd frontend && npm run dev
 
 server:
 	python -m mcp_server.server

@@ -1,0 +1,18 @@
+# Slim dependency set for the deployed FastAPI backend — deliberately excludes
+# streamlit, torch, and sentence-transformers. The deployed service runs with
+# EMBEDDING_BACKEND=nvidia (see render.yaml), so it never touches the local
+# embedding model; installing torch just to leave it unused would bloat the
+# build and slow every cold start for nothing.
+mcp==1.2.1
+openai==1.58.1
+chromadb==0.5.23
+pypdf==5.1.0
+pydantic==2.10.4
+pydantic-settings==2.7.0
+python-dotenv==1.0.1
+tenacity==9.0.0
+
+fastapi==0.140.13
+uvicorn[standard]==0.34.0
+websockets==14.1
+python-multipart==0.0.20

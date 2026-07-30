@@ -5,24 +5,10 @@ client's call_tool — the sidebar has no direct import of mcp_server internals,
 so the Streamlit host only ever talks to the document store over the MCP
 protocol, same as the agent does.
 """
-import re
-
 import streamlit as st
 
-from app.mcp_client import MCPClient
+from app.mcp_client import MCPClient, parse_document_list
 from config import settings
-
-_LIST_LINE_RE = re.compile(r"^- (.+) \(doc_id=(\w+), (\d+) chunks\)$")
-
-
-def _parse_document_list(raw: str) -> list[dict]:
-    docs = []
-    for line in raw.splitlines():
-        match = _LIST_LINE_RE.match(line.strip())
-        if match:
-            source, doc_id, count = match.groups()
-            docs.append({"source": source, "doc_id": doc_id, "chunk_count": int(count)})
-    return docs
 
 
 def render(mcp_client: MCPClient) -> None:
@@ -45,7 +31,7 @@ def render(mcp_client: MCPClient) -> None:
         st.divider()
 
         raw_list = mcp_client.call_tool("list_documents", {})
-        docs = _parse_document_list(raw_list)
+        docs = parse_document_list(raw_list)
 
         if not docs:
             st.caption("No documents indexed yet.")
