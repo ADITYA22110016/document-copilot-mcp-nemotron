@@ -7,6 +7,7 @@ import { GlassPanel } from './ui/GlassPanel'
 
 export function ChatPanel() {
   const messages = useAppStore((s) => s.messages)
+  const addUserMessage = useAppStore((s) => s.addUserMessage)
   const connected = useAppStore((s) => s.connected)
   const { sendMessage } = useChatSocket()
   const [input, setInput] = useState('')
@@ -23,6 +24,9 @@ export function ChatPanel() {
 
     const history = messages.filter((m) => !m.streaming).map((m) => ({ role: m.role, content: m.content }))
 
+    // History is captured before the new question is appended, so the backend
+    // receives it once (as the current message), not twice.
+    addUserMessage(content)
     sendMessage(content, history)
     setInput('')
   }
