@@ -1,251 +1,116 @@
-# Document Copilot — RAG over MCP with NVIDIA Nemotron
+# Document Copilot
 
-An LLM (NVIDIA Nemotron) drives a real **Model Context Protocol (MCP)**
-tool-calling loop against a locally-hosted RAG server to answer questions
-about your documents — not a shortcut that just imports Python functions
-into the UI.
+[![CI](https://github.com/ADITYA22110016/document-copilot-mcp-nemotron/actions/workflows/ci.yml/badge.svg)](https://github.com/ADITYA22110016/document-copilot-mcp-nemotron/actions/workflows/ci.yml)
+![Python 3.11](https://img.shields.io/badge/python-3.11-blue) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-Upload a PDF/Markdown/text file, ask a question, and watch the agent decide
-for itself when to call `search_documents`, inspect what came back, and
-answer with citations.
+Ask questions about your own documents and get answers with citations. Under the hood an NVIDIA Nemotron agent talks to a separate **Model Context Protocol (MCP) server** that owns ingestion, chunking, embeddings and search. The UI never touches the vector store directly; everything goes through MCP tool calls, the same way Claude Desktop or Cursor talk to an MCP server.
 
-The repo ships **two frontends on the same MCP core**:
+![Demo: upload a policy PDF, ask two questions, expand the agent trace to see the MCP search call](assets/demo.gif)
 
-| | Stack | Purpose |
-|---|---|---|
-| **v2 (this one)** | React + TypeScript + Three.js, FastAPI backend, streamed WebSocket chat | The production-style build |
-| v1 | Streamlit | The original MVP that validated the MCP architecture |
+*Recorded from a real run on 25 Dec 2026 (Nemotron 3.5 Lightning, local MiniLM embeddings). The document is a fictional bank policy in [`eval/sample_policy.md`](eval/sample_policy.md).*
 
-![Document Copilot answering a question with a visible MCP tool call and citation](assets/screenshot.png)
+## What it does
 
-## Why this is a real MCP integration, not a demo of the name
+- Upload PDF, Markdown or text files. The MCP server chunks, embeds and stores them in Chroma.
+- Ask a question. The agent decides when to call `search_documents`, reads the results, and streams an answer that cites the source file.
+- Expand **Agent trace** under any answer to see the exact tool call and the chunks that came back.
 
-A lot of "MCP" sample apps spawn an MCP server file but then have their UI
-import the underlying functions directly — the server never actually gets
-talked to. This app doesn't do that:
+## Quick start
 
-- `mcp_server/server.py` is a standalone [FastMCP](https://github.com/modelcontextprotocol/python-sdk)
-  server exposing four tools (`ingest_document`, `search_documents`,
-  `list_documents`, `delete_document`) over stdio.
-- `app/mcp_client.py` is the **host-side** client, shared by both frontends:
-  it spawns that server as a subprocess and drives it through a genuine
-  `ClientSession` — tool discovery via `list_tools()`, invocation via
-  `call_tool()` — exactly like Claude Desktop or any other MCP host would.
-- The agent loop only ever sees tools the server advertised; it has no other
-  way to reach the vector store.
+```bash
+git clone https://github.com/ADITYA22110016/document-copilot-mcp-nemotron.git
+cd document-copilot-mcp-nemotron
+cp .env.example .env          # add NVIDIA_API_KEY (free at https://build.nvidia.com)
 
-## Architecture (v2: React + FastAPI)
+python3.11 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn backend.main:app --port 8000          # API + MCP host
+
+cd frontend && npm install && npm run dev      # http://localhost:5173
+```
+
+There is also the original Streamlit version (`make run`, port 8501) and a Docker setup for it (`docker compose up --build`).
+
+## How it works
 
 ```mermaid
 flowchart LR
-    subgraph Browser["React + Three.js"]
-        UI[Chat UI + 3D trace visualization]
-        WS[WebSocket client]
+    UI[React UI] <-- WebSocket: tool_call / tool_result / answer chunks --> Host
+    subgraph Host[FastAPI backend - MCP host]
+        Agent[ReAct loop] --> Client[MCP ClientSession]
     end
-
-    subgraph Backend["FastAPI (MCP Host)"]
-        API[REST: /api/documents]
-        Agent[Streaming ReAct loop]
-        Client[MCP Client<br/>ClientSession over stdio]
+    Client -- JSON-RPC over stdio --> Server
+    subgraph Server[MCP server - separate process]
+        Tools[ingest / search / list / delete] --> Chroma[(Chroma)]
     end
-
-    subgraph Server["mcp_server (subprocess)"]
-        Tools[FastMCP tools:<br/>ingest_document · search_documents<br/>list_documents · delete_document]
-        Embed[Embeddings: local or NVIDIA API]
-        Chroma[(Chroma vector store)]
-    end
-
-    Nemotron[NVIDIA Nemotron<br/>NIM API]
-
-    UI <-- "WS: tool_call / tool_result / answer_chunk*" --> WS
-    WS <--> Agent
-    UI -- "upload / list / delete" --> API
-    API --> Client
-    Agent -- "decide + call tool" --> Client
-    Client -- "MCP / JSON-RPC over stdio" --> Tools
-    Tools --> Embed --> Chroma
-    Agent -- "reason / stream answer" --> Nemotron
+    Agent -- decide + answer --> LLM[NVIDIA Nemotron]
 ```
 
-**Design decisions worth knowing about:**
+A few decisions that matter:
 
-- **Hand-rolled ReAct loop, not SDK function-calling.** The agent
-  (`app/agent.py` for Streamlit, `backend/streaming_agent.py` for the
-  FastAPI backend) prompts Nemotron to reply with strict JSON and parses it
-  itself, rather than relying on the OpenAI SDK's `tools=` parameter. That
-  keeps the control flow inspectable and portable across any
-  chat-completions model, regardless of native tool-calling support.
-- **Two-phase streaming.** Streaming *and* strict JSON tool-calls don't mix
-  well — you can't cleanly stream a partial JSON object. So the backend
-  splits the loop: a fast non-streamed "decide" phase (JSON: call a tool, or
-  `ready_to_answer`), then a streamed free-text "answer" phase once the model
-  has what it needs. Only the phase that's actually free text gets streamed
-  to the browser over the WebSocket.
-- **A guardrail, not just a prompt.** Early testing showed the model would
-  sometimes skip straight to `ready_to_answer` without searching and then
-  hallucinate citations — "always search first" as plain instruction text
-  wasn't reliable. The fix is programmatic: `ready_to_answer` is rejected
-  until a real `search_documents` call has happened in that turn, with the
-  model nudged to try again (bounded by `max_agent_steps`, so it can't loop
-  forever). See `test_forces_search_before_answering` in
-  `tests/test_streaming_agent.py` — a regression test for exactly this.
-- **Switchable embedding backend.** Retrieval runs on every chunk of every
-  document, so local dev uses a local `sentence-transformers` model (free,
-  offline, fast — and what the Streamlit app always uses). The *deployed*
-  FastAPI backend instead calls NVIDIA's hosted embedding API
-  (`EMBEDDING_BACKEND=nvidia`) — same key already used for Nemotron chat —
-  so the deployed container never bundles `torch`, which meaningfully cuts
-  image size, build time, and cold-start latency on a free-tier host.
-- **The MCP subprocess doesn't automatically inherit your environment.**
-  The MCP SDK's `stdio_client` only passes a hardcoded safe-list of env vars
-  (`PATH`, `HOME`, etc.) to the spawned server subprocess, not the parent's
-  full environment. Locally this is invisible because the subprocess falls
-  back to reading `.env` from disk directly — but on a deploy target with no
-  `.env` file (env vars set at the platform level instead), every tool call
-  would silently fail. `MCPClient._connect()` explicitly passes
-  `env=os.environ.copy()` to fix this — found by actually spinning up a
-  Render-like environment locally and testing it, not by inspection.
-- **The 3D visual is driven by real events, not decorative.** The Three.js
-  scene (`frontend/src/components/Hero3D.tsx`) shows three nodes — host,
-  MCP server, Nemotron — connected by lines. A particle travels the
-  Host→Server edge exactly when a real `tool_call` WebSocket event arrives;
-  there's no fake/scripted animation loop behind it.
+- **Real MCP, not just the name.** `mcp_server/server.py` is a standalone FastMCP server. `app/mcp_client.py` spawns it as a subprocess and drives it with `list_tools()` / `call_tool()`. The agent can only reach the data through tools the server advertises.
+- **My own ReAct loop instead of SDK function calling.** The model replies with a small JSON decision (call a tool, or ready to answer), which I parse myself. This works with any chat model and keeps every step visible.
+- **Two phases so streaming works.** A partial JSON object can't be streamed, so the "decide" step is a normal call and only the final free-text answer is streamed to the browser.
+- **Retrieval is enforced in code, not in the prompt.** "Always search first" in the prompt was not enough: the model sometimes answered from thin air with made-up citations. The loop now rejects `ready_to_answer` until a search has happened, and if the model still never searches (for example it replies with prose instead of JSON), the agent runs `search_documents` itself with the user's question before answering.
+- **The MCP subprocess doesn't inherit your environment.** The MCP SDK passes only a short safe-list of env vars to the child process, so on a host without a `.env` file every tool call failed silently. `MCPClient` passes `os.environ` explicitly.
 
-## Features
+## Evaluation
 
-- 📄 Ingest PDF / Markdown / plain-text documents
-- 🔍 Semantic search via Chroma (local or NVIDIA-hosted embeddings)
-- 🤖 Agentic Q&A — the model decides when it needs to search vs. answer directly
-- 🔗 Inline source citations
-- 🧵 Visible agent trace — expand any answer to see exactly which tools were called and what they returned
-- ⚡ Streamed answers over WebSocket, with a Three.js visualization of the live tool-call flow (v2)
-- 🗑️ Delete individual documents from the sidebar
-- ✅ Unit + integration tests, CI on every push, Dockerized
-
-## Getting started
-
-### 1. Clone and configure
+A small end-to-end check against the running backend: 12 questions about the sample policy, including one that the document cannot answer. A question passes if the answer contains the expected fact (or, for the unanswerable one, clearly says the document doesn't cover it).
 
 ```bash
-git clone <your-fork-url>
-cd mcp-rag-assistant
-cp .env.example .env
-# edit .env and add your NVIDIA_API_KEY (free key: https://build.nvidia.com)
+python eval/run_eval.py
 ```
 
-### 2a. Run the v2 app (React + FastAPI)
+| Metric | Result |
+|---|---|
+| Answer accuracy | **12 / 12** |
+| Retrieval hit rate (answerable questions) | **11 / 11** |
+| Refused the unanswerable question | yes |
+| Median latency, question to full answer | **2.4 s** |
+| p90 latency | **3.0 s** |
+
+Run on 25 Dec 2026 with `nvidia/nemotron-3.5-lightning-30b-a3b` and `all-MiniLM-L6-v2`. Per-question results are in [`eval/results.json`](eval/results.json). It is a smoke test on one short document, not a benchmark; a bigger multi-document set is on the list below.
+
+## Bugs found by running it
+
+These came from using the app, not from reading the code:
+
+1. **Skipped retrieval, invented policy.** Asked "who approves exceptions and when do they expire?", the agent answered "Vendor Risk Manager, 12 months". The document says Chief Risk Officer, 6 months. The model had returned prose instead of the JSON decision, so the loop exited without searching. Fixed with the forced-search fallback above; `test_non_json_decide_response_still_retrieves_before_answering` pins it.
+2. **Questions vanished from the chat.** The store had an `addUserMessage` action that nothing called, so only answers showed up. Fixed in `ChatPanel.tsx`.
+3. **Model retired.** NVIDIA retired `nemotron-3-nano-30b-a3b` on 1 Sep 2026 and every call started returning HTTP 410. Moved to Nemotron 3.5 Lightning. The new model "thinks" before answering and those tokens count against `max_tokens`, which produced empty replies, so reasoning is now off by default (`NEMOTRON_REASONING=false`) and empty content is handled.
+4. **Silent tool failures on deploy** (the env-var issue above), caught by running the backend in a Render-like environment locally.
+
+## Tests
 
 ```bash
-make install
-source .venv/bin/activate
-uvicorn backend.main:app --reload   # backend on :8000
-
-cd frontend
-npm install
-npm run dev                          # frontend on :5173, proxies /api and /ws to :8000
+pytest -q        # 34 tests
+ruff check .
 ```
 
-Open http://localhost:5173.
+Vector-store tests use a deterministic fake embedder so they run offline in seconds. The streaming-agent tests drive the loop with a scripted fake LLM to cover the guardrails. `tests/test_backend_routes.py` is a real integration test that starts the MCP subprocess through FastAPI's lifespan. CI runs lint and tests for the backend and lint plus a production build for the frontend on every push.
 
-### 2b. Run the v1 app (Streamlit)
-
-```bash
-make install
-source .venv/bin/activate
-make run
-```
-
-Open http://localhost:8501.
-
-### Docker (Streamlit app)
-
-```bash
-docker compose up --build
-```
-
-### Running the MCP server standalone (e.g. to debug with the MCP Inspector)
-
-```bash
-make server
-```
-
-## Deploying the v2 app
-
-**Backend → [Render](https://render.com):**
-1. New Blueprint → point at this repo → it picks up `render.yaml`.
-2. Set the `NVIDIA_API_KEY` secret in the Render dashboard (not in git).
-3. After the frontend is deployed, update `CORS_ORIGINS` in `render.yaml` (or the dashboard) to the Vercel URL.
-
-**Frontend → [Vercel](https://vercel.com):**
-1. New Project → root directory `frontend/` → framework preset "Vite" (auto-detected).
-2. Set env var `VITE_API_BASE_URL` to your Render backend's URL (e.g. `https://document-copilot-api.onrender.com`).
-
-Render's free tier spins down when idle and has an ephemeral filesystem —
-`backend/seed.py` re-seeds a demo document on startup so a cold-started
-deploy always has something to answer questions about, even if previously
-uploaded documents were lost.
-
-## Testing
-
-```bash
-make test   # pytest — chunking, vector store, ingestion, agent parsing, streaming agent, backend routes
-make lint   # ruff (Python) / npm run lint (frontend, oxlint)
-```
-
-Vector-store tests use a deterministic hash-based fake embedder instead of
-downloading the real model, so most of the suite runs in seconds with no
-network dependency. `tests/test_streaming_agent.py` uses a scripted fake
-async LLM to test the guardrail logic deterministically.
-`tests/test_backend_routes.py` is a real integration test — it spawns the
-actual MCP subprocess through `TestClient`'s lifespan.
-
-## Project structure
+## Project layout
 
 ```
-mcp-rag-assistant/
-├── streamlit_app.py           # v1 entrypoint
-├── config.py                   # shared settings (pydantic-settings)
-├── app/                         # v1 MCP host (Streamlit) + shared MCPClient
-│   ├── mcp_client.py             # spawns + talks to the MCP server (shared by v1 and v2)
-│   ├── agent.py                   # v1's ReAct tool-calling loop
-│   ├── nemotron.py                 # sync NVIDIA NIM client (v1)
-│   └── ui/                          # sidebar, chat, styling (v1)
-├── backend/                     # v2 MCP host (FastAPI)
-│   ├── main.py                    # REST + WebSocket endpoints
-│   ├── streaming_agent.py          # two-phase streaming ReAct loop
-│   ├── nemotron_async.py            # async NVIDIA NIM client
-│   ├── seed.py                       # seeds a demo doc on cold start
-│   └── requirements.txt                # slim deps (no torch) for deployment
-├── frontend/                    # v2 UI (React + Vite + TS)
-│   └── src/
-│       ├── App.tsx
-│       ├── components/{Hero3D,ChatPanel,DocumentSidebar,...}.tsx
-│       ├── hooks/useChatSocket.ts
-│       ├── store/useAppStore.ts     # zustand
-│       └── lib/api.ts
-├── mcp_server/                  # MCP server (subprocess, shared by v1 and v2)
-│   ├── server.py                  # FastMCP tool definitions
-│   ├── ingestion.py                 # file loading
-│   ├── chunking.py                   # recursive chunker with overlap
-│   ├── embeddings.py                  # local or NVIDIA-hosted embeddings
-│   └── vector_store.py                 # Chroma persistence layer
-├── tests/                       # pytest suite (both v1 and v2)
-├── scripts/ingest_cli.py        # bulk-ingest without launching either UI
-├── render.yaml                    # backend deploy config
-├── .github/workflows/ci.yml       # lint + test on push
-└── Dockerfile / docker-compose.yml  # v1 (Streamlit) container
+backend/        FastAPI app: REST + WebSocket, streaming agent, async Nemotron client
+mcp_server/     the MCP server: tools, chunking, embeddings, Chroma store
+app/            shared MCP client, sync agent and the Streamlit UI (v1)
+frontend/       React + TypeScript + Vite UI
+eval/           sample document, questions and the eval script
+tests/          pytest suite
 ```
 
-## Known limitations
+## Deploying
 
-- Render's free tier is single-instance and ephemeral — fine for a
-  portfolio demo, not tuned for concurrent production traffic or durable
-  storage.
-- No OCR — scanned/image-only PDFs won't extract text.
-- Streamlit (v1) has no clean session-teardown hook, so spawned subprocesses
-  are cleaned up when the Streamlit process itself exits rather than
-  per-session.
+`render.yaml` deploys the backend to Render (set `NVIDIA_API_KEY` in the dashboard). The frontend deploys to Vercel from `frontend/` with `VITE_API_BASE_URL` pointing at the backend. Render's free tier wipes the disk on restart, so `backend/seed.py` re-adds a demo document on startup.
+
+## Limitations and next steps
+
+- No OCR yet, so scanned PDFs won't extract text.
+- Single-process Chroma store; fine for a demo, not for many concurrent users.
+- Next: a larger multi-document eval set with retrieval recall@k, and hybrid (BM25 + vector) search.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT

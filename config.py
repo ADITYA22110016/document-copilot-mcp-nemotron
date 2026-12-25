@@ -14,14 +14,18 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT_DIR / ".env", extra="ignore")
 
     nvidia_api_key: str = ""
-    nemotron_model: str = "nvidia/nemotron-3-nano-30b-a3b"
+    nemotron_model: str = "nvidia/nemotron-3.5-lightning-30b-a3b"
+    # Nemotron 3.5 "thinks" before answering by default. The reasoning tokens count
+    # against max_tokens, so with tight limits the visible answer can come back empty.
+    # Off unless you explicitly want it.
+    nemotron_reasoning: bool = False
     nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
 
     chroma_dir: str = "data/chroma"
     uploads_dir: str = "data/uploads"
     embedding_model: str = "all-MiniLM-L6-v2"
     embedding_backend: str = "local"  # "local" | "nvidia"
-    nvidia_embedding_model: str = "nvidia/nv-embedqa-e5-v5"
+    nvidia_embedding_model: str = "nvidia/nemotron-3.5-embed-1b"
 
     chunk_size: int = 800
     chunk_overlap: int = 120
