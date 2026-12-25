@@ -27,8 +27,9 @@ class AsyncNemotronClient:
             messages=messages,
             temperature=0.1,
             max_tokens=max_tokens,
+            extra_body={"chat_template_kwargs": {"enable_thinking": settings.nemotron_reasoning}},
         )
-        return response.choices[0].message.content.strip()
+        return (response.choices[0].message.content or "").strip()
 
     async def stream_answer(self, messages: list[dict], max_tokens: int = 1024) -> AsyncIterator[str]:
         stream = await self._client.chat.completions.create(
@@ -37,6 +38,7 @@ class AsyncNemotronClient:
             temperature=0.3,
             max_tokens=max_tokens,
             stream=True,
+            extra_body={"chat_template_kwargs": {"enable_thinking": settings.nemotron_reasoning}},
         )
         async for chunk in stream:
             if not chunk.choices:

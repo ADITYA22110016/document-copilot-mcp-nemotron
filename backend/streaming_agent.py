@@ -105,6 +105,21 @@ async def run_streaming(
         messages.append({"role": "assistant", "content": raw})
         messages.append({"role": "user", "content": f"Tool result:\n{observation}"})
 
+    if not has_searched and "search_documents" in tool_names:
+        # Last line of defence. The nudge above only fires when the model says
+        # ready_to_answer; if it returns malformed JSON or prose instead, the loop
+        # exits without ever retrieving and the answer phase happily invents a
+        # policy (seen in a live run: "exceptions expire after 12 months" when the
+        # document says 6). Run the search ourselves with the raw question.
+        arguments = {"query": user_message, "top_k": 5}
+        yield {"type": "tool_call", "tool": "search_documents", "arguments": arguments, "forced": True}
+        try:
+            observation = await asyncio.to_thread(mcp.call_tool, "search_documents", arguments)
+        except Exception as e:
+            observation = f"Error calling search_documents: {e}"
+        yield {"type": "tool_result", "tool": "search_documents", "observation": observation}
+        messages.append({"role": "user", "content": f"Tool result:\n{observation}"})
+
     answer_messages = [{"role": "system", "content": ANSWER_SYSTEM_PROMPT}] + messages[1:]
 
     yield {"type": "answer_start"}
