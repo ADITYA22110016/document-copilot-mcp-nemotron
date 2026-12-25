@@ -21,5 +21,6 @@ class NemotronClient:
             messages=messages,
             temperature=temperature,
             max_tokens=max_tokens,
+            extra_body={"chat_template_kwargs": {"enable_thinking": settings.nemotron_reasoning}},
         )
-        return response.choices[0].message.content.strip()
+        return (response.choices[0].message.content or "").strip()
