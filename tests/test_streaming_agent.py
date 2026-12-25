@@ -81,16 +81,18 @@ async def test_forces_search_before_answering():
     assert mcp.calls == [("search_documents", {"query": "x"})]
 
 
-async def test_gives_up_after_max_steps_without_ever_searching():
-    """If the model stubbornly refuses to search even after nudging, the loop
-    must still terminate (bounded by max_steps) rather than hang forever."""
+async def test_stubborn_model_still_gets_a_forced_search_before_answering():
+    """If the model refuses to search even after nudging, the loop must still
+    terminate (bounded by max_steps), and the agent searches on its behalf
+    with the raw question so the answer is grounded in retrieved text."""
     mcp = FakeMCPClient()
     llm = FakeAsyncNemotron(decide_responses=[json.dumps({"action": "ready_to_answer"})] * 4)
 
     events = await _collect(run_streaming(mcp, llm, TOOLS, "hi", max_steps=4))
 
-    assert not any(e["type"] == "tool_call" for e in events)
-    assert mcp.calls == []
+    forced = [e for e in events if e["type"] == "tool_call"]
+    assert len(forced) == 1 and forced[0].get("forced") is True
+    assert mcp.calls == [("search_documents", {"query": "hi", "top_k": 5})]
     assert events[-1]["type"] == "answer_done"
 
 
@@ -112,11 +114,15 @@ async def test_unknown_tool_reports_error_and_continues():
     assert events[-1]["type"] == "answer_done"
 
 
-async def test_non_json_decide_response_falls_through_to_answer():
+async def test_non_json_decide_response_still_retrieves_before_answering():
+    """Regression test from a live run: the model replied with prose instead of
+    the JSON decision, the loop exited without searching, and the answer phase
+    invented a policy detail. Now the agent runs search_documents itself."""
     mcp = FakeMCPClient()
     llm = FakeAsyncNemotron(decide_responses=["not json at all"])
 
-    events = await _collect(run_streaming(mcp, llm, TOOLS, "hi", max_steps=4))
+    events = await _collect(run_streaming(mcp, llm, TOOLS, "who approves exceptions?", max_steps=4))
 
-    assert events[0]["type"] == "answer_start"
-    assert mcp.calls == []
+    types = [e["type"] for e in events]
+    assert types[:3] == ["tool_call", "tool_result", "answer_start"]
+    assert mcp.calls == [("search_documents", {"query": "who approves exceptions?", "top_k": 5})]
