@@ -1,0 +1,98 @@
+[
+  {
+    "retrieved": true,
+    "tool_calls": 1,
+    "answer": "Based on the gathered documents, the required notification timeframe is **24 hours**.\n\nBoth the `sample_policy.md` and `vendor_risk_policy.md` documents state that every Tier 1 and Tier 2 contract must include a breach notification clause within **24 hours**.",
+    "latency": 2.3264037980002286,
+    "correct": true,
+    "q": "How quickly must a vendor notify the bank of a breach?"
+  },
+  {
+    "retrieved": true,
+    "tool_calls": 1,
+    "answer": "The Vendor Risk team reviews Tier 1 vendors **quarterly** (every three months) against SLA reports and security incidents. Any critical incident triggers an off-cycle review within 10 working days. [sample_policy.md] [vendor_risk_policy.md]",
+    "latency": 1.7614237090001552,
+    "correct": true,
+    "q": "How often are Tier 1 vendors reviewed by the Vendor Risk team?"
+  },
+  {
+    "retrieved": true,
+    "tool_calls": 1,
+    "answer": "Exceptions to this policy need written approval from the Chief Risk Officer and expire after 6 months. All exceptions are logged in the risk register. [vendor_risk_policy.md]",
+    "latency": 1.2596505719998277,
+    "correct": true,
+    "q": "Who has to approve an exception to the policy?"
+  },
+  {
+    "retrieved": true,
+    "tool_calls": 1,
+    "answer": "Based on the policy documents provided, a policy exception expires after **6 months**.\n\nThis is stated in the \"Exceptions\" section (Section 6) of both the `vendor_risk_policy.md` and `sample_policy.md` documents, which specify: \"Exceptions to this policy need written approval from the Chief Risk Officer and expire after 6 months.\" [vendor_risk_policy.md] [sample_policy.md]",
+    "latency": 1.8986760909997429,
+    "correct": true,
+    "q": "When does a policy exception expire?"
+  },
+  {
+    "retrieved": true,
+    "tool_calls": 1,
+    "answer": "Based on the gathered documents, the minimum cyber insurance cover required for Tier 1 vendors is **INR 5 crore**.\n\nThis requirement is specified in the \"Due diligence before onboarding\" section of the Third-Party Risk Management Policy, which states that the business owner must collect \"evidence of cyber insurance of at least INR 5 crore for Tier 1 vendors\" before signing a contract.\n\nSources:\n- [sample_policy.md](sample_policy.md) - \"Before a contract is signed the business owner must collect: the vendor's latest SOC 2 Type II or ISO 27001 report, a data-flow diagram, the sub-processor list, and evidence of cyber insurance of at least INR 5 crore for Tier 1 vendors.\"",
+    "latency": 2.8225202999997236,
+    "correct": true,
+    "q": "What minimum cyber insurance cover is required for Tier 1 vendors?"
+  },
+  {
+    "retrieved": true,
+    "tool_calls": 1,
+    "answer": "Based on the gathered documents, a Tier 2 vendor gets audited **every two years**.\n\nThis is stated in the \"Third-Party Risk Management Policy\" documents from both `sample_policy.md` and `vendor_risk_policy.md`, which specify that Tier 2 (material) vendors are audited every two years.",
+    "latency": 1.911056016999737,
+    "correct": true,
+    "q": "How often does a Tier 2 vendor get audited?"
+  },
+  {
+    "retrieved": true,
+    "tool_calls": 1,
+    "answer": "Based on the gathered documents, the policy specifies that when a contract ends, a documented exit plan must return or destroy customer data within **30 days of termination**. This requirement appears in both the `sample_policy.md` and `vendor_risk_policy.md` files under the contract clauses section.\n\n[sample_policy.md] and [vendor_risk_policy.md]",
+    "latency": 4.291091920000326,
+    "correct": true,
+    "q": "What happens to customer data when a contract ends?"
+  },
+  {
+    "retrieved": true,
+    "tool_calls": 1,
+    "answer": "Based on the gathered policy documents, the out-of-scope vendors are **low-risk vendors such as stationery and catering providers**. \n\nThis is explicitly stated in Section 1 (Scope) of the policy: \"Low-risk vendors (stationery, catering) are out of scope.\" [sample_policy.md]\n\nAll other vendors\u2014those that touch customer data, payment processing, or core banking systems\u2014are in scope and assigned to one of the three risk tiers (Tier 1, 2, or 3).",
+    "latency": 2.461284907999925,
+    "correct": true,
+    "q": "Which vendors are out of scope for this policy?"
+  },
+  {
+    "retrieved": true,
+    "tool_calls": 1,
+    "answer": "Based on the gathered documents, an off-cycle review must start within **10 working days** after a critical incident. This requirement appears in both the vendor_risk_policy.md and sample_policy.md sources, which state: \"Any critical incident triggers an off-cycle review within 10 working days.\"",
+    "latency": 2.227095898999778,
+    "correct": true,
+    "q": "How fast must an off-cycle review start after a critical incident?"
+  },
+  {
+    "retrieved": true,
+    "tool_calls": 1,
+    "answer": "The policy states that **Internal Audit** independently tests compliance, and this testing occurs **once a year**. This information comes from the Roles section of both `sample_policy.md` and `vendor_risk_policy.md`.",
+    "latency": 2.9909891629999947,
+    "correct": true,
+    "q": "Who independently tests compliance with the policy, and how often?"
+  },
+  {
+    "retrieved": true,
+    "tool_calls": 1,
+    "answer": "Based on the gathered documents, the storage requirement for customer data under Tier 1 and Tier 2 contracts is specified as follows:\n\n- **Data localisation in India for customer data** is mandatory for every Tier 1 and Tier 2 contract [sample_policy.md | chunk 1].\n- This requirement appears in the contract clauses section, which states that all such contracts must include, among other terms, \"data localisation in India for customer data\" [vendor_risk_policy.md | chunk 1].\n\nIn summary, customer data covered by Tier 1 and Tier 2 contracts must be stored within India.",
+    "latency": 4.716695835999872,
+    "correct": true,
+    "q": "Where must customer data be stored under Tier 1 and Tier 2 contracts?"
+  },
+  {
+    "retrieved": true,
+    "tool_calls": 1,
+    "answer": "Based on the gathered documents, the policy does not specify a dividend payout ratio for the bank. The available policy excerpts focus on third-party risk management, vendor tiering, audit requirements, and monitoring procedures for Northwind Bank. There is no mention of dividend policy or payout ratios in any of the provided policy documents.",
+    "latency": 2.9135507540004255,
+    "correct": true,
+    "q": "What does the policy say about the bank's dividend payout ratio?"
+  }
+]

@@ -1,0 +1,12 @@
+{"q": "How quickly must a vendor notify the bank of a breach?", "expect": ["24 hours"]}
+{"q": "How often are Tier 1 vendors reviewed by the Vendor Risk team?", "expect": ["quarterly"]}
+{"q": "Who has to approve an exception to the policy?", "expect": ["Chief Risk Officer"]}
+{"q": "When does a policy exception expire?", "expect": ["6 months", "six months"]}
+{"q": "What minimum cyber insurance cover is required for Tier 1 vendors?", "expect": ["5 crore"]}
+{"q": "How often does a Tier 2 vendor get audited?", "expect": ["two years", "2 years"]}
+{"q": "What happens to customer data when a contract ends?", "expect": ["30 days"]}
+{"q": "Which vendors are out of scope for this policy?", "expect": ["stationery", "catering"]}
+{"q": "How fast must an off-cycle review start after a critical incident?", "expect": ["10 working days"]}
+{"q": "Who independently tests compliance with the policy, and how often?", "expect": ["Internal Audit"]}
+{"q": "Where must customer data be stored under Tier 1 and Tier 2 contracts?", "expect": ["India"]}
+{"q": "What does the policy say about the bank's dividend payout ratio?", "expect": ["not", "doesn't", "does not", "no information"], "unanswerable": true}
